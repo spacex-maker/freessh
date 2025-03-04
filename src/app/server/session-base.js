@@ -1,5 +1,6 @@
 /**
- * terminal/sftp/serial class
+ * 终端/SFTP/串口的基础会话类
+ * 提供会话管理的基本功能
  */
 import uid from '../common/uid.js'
 import { createLogFileName } from '../common/create-session-log-file-path.js'
@@ -8,10 +9,17 @@ import _ from 'lodash'
 import globalState from './global-state.js'
 
 export class TerminalBase {
+  /**
+   * 构造函数
+   * @param {Object} initOptions 初始化选项
+   * @param {WebSocket} ws WebSocket实例（可选）
+   * @param {boolean} isTest 是否为测试模式（可选）
+   */
   constructor (initOptions, ws, isTest) {
     this.type = initOptions.termType || initOptions.type
     this.pid = initOptions.uid || uid()
     this.initOptions = initOptions
+    // 如果启用了日志记录，创建日志记录器
     if (initOptions.saveTerminalLogToFile) {
       this.sessionLogger = new SessionLog({
         logDir: initOptions.sessionLogPath,
@@ -26,10 +34,16 @@ export class TerminalBase {
     }
   }
 
+  /**
+   * 切换终端日志时间戳显示
+   */
   toggleTerminalLogTimestamp () {
     this.initOptions.addTimeStampToTermLog = !this.initOptions.addTimeStampToTermLog
   }
 
+  /**
+   * 切换终端日志记录
+   */
   toggleTerminalLog () {
     if (this.sessionLogger) {
       this.sessionLogger.destroy()
@@ -42,6 +56,10 @@ export class TerminalBase {
     }
   }
 
+  /**
+   * 处理连接结束
+   * 清理会话相关资源
+   */
   onEndConn () {
     const inst = globalState.getSession(this.initOptions.sessionId)
     if (!inst) {
@@ -55,6 +73,7 @@ export class TerminalBase {
     if (this.server && this.server.end) {
       this.server.end()
     }
+    // 如果没有活动的SFTP和终端实例，则结束所有连接
     if (
       _.isEmpty(inst.sftps) &&
       _.isEmpty(inst.terminals)

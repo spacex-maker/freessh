@@ -1,6 +1,6 @@
 /**
- * communication between webview and app
- * run functions in seprate process, avoid using electron.remote directly
+ * webview和应用程序之间的通信
+ * 在独立进程中运行函数，避免直接使用electron.remote
  */
 
 import { Sftp } from './session-sftp.js'
@@ -31,19 +31,22 @@ const {
 } = process.env
 
 /**
- * add ws.s function
- * @param {*} ws
+ * 为WebSocket添加发送函数
+ * @param {WebSocket} ws WebSocket实例
  */
 const wsDec = (ws) => {
+  // 添加发送JSON数据的便捷方法
   ws.s = msg => {
     try {
       ws.send(JSON.stringify(msg))
     } catch (e) {
-      log.error('ws send error')
+      log.error('ws发送错误')
       log.error(e)
     }
   }
+  // 添加错误处理
   ws.on('error', log.error)
+  // 添加一次性事件监听方法
   ws.once = (callack, id) => {
     const func = (evt) => {
       const arg = JSON.parse(evt.data)
@@ -54,19 +57,28 @@ const wsDec = (ws) => {
     }
     ws.addEventListener('message', func)
   }
+  // 设置保持连接
   ws._socket.setKeepAlive(true, 30 * 1000)
 }
 
+/**
+ * 验证WebSocket连接
+ * @param {Object} req 请求对象
+ */
 export function verifyWs (req) {
   const { token } = req.query
   const data = verify(token)
   if (SERVER_USER !== data.id) {
-    throw new Error('not valid request')
+    throw new Error('无效请求')
   }
 }
 
+/**
+ * 初始化WebSocket服务
+ * @param {Express} app Express应用实例
+ */
 export function initWs (app) {
-  // sftp function
+  // SFTP功能
   app.ws('/sftp/:id', (ws, req) => {
     verifyWs(req)
     wsDec(ws)
@@ -79,7 +91,9 @@ export function initWs (app) {
       const msg = JSON.parse(message)
       const { action } = msg
 
+      // 处理不同的SFTP操作
       if (action === 'sftp-new') {
+        // 创建新的SFTP实例
         const { id, sessionId } = msg
         sftp(id, sessionId, new Sftp({
           uid: id,
@@ -87,6 +101,7 @@ export function initWs (app) {
           type: 'sftp'
         }))
       } else if (action === 'sftp-func') {
+        // 执行SFTP功能
         const { id, args, func, sessionId } = msg
         const uid = func + ':' + id
         const inst = sftp(id, sessionId)
@@ -109,15 +124,15 @@ export function initWs (app) {
             })
         }
       } else if (action === 'sftp-destroy') {
+        // 销毁SFTP实例
         const { id, sessionId } = msg
         ws.close()
         onDestroySftp(id, sessionId)
       }
     })
-    // end
   })
 
-  // transfer function
+  // 文件传输功能
   app.ws('/transfer/:id', (ws, req) => {
     verifyWs(req)
     wsDec(ws)
@@ -130,7 +145,9 @@ export function initWs (app) {
       const msg = JSON.parse(message)
       const { action } = msg
 
+      // 处理不同的传输操作
       if (action === 'transfer-new') {
+        // 创建新的传输实例
         const { sftpId, id, sessionId } = msg
         const opts = Object.assign({}, msg, {
           sftp: sftp(sftpId, sessionId).sftp,
@@ -140,6 +157,7 @@ export function initWs (app) {
         })
         transfer(id, sftpId, sessionId, new Transfer(opts))
       } else if (action === 'transfer-func') {
+        // 执行传输功能
         const { id, func, args, sftpId, sessionId } = msg
         if (func === 'destroy') {
           return onDestroyTransfer(id, sftpId, sessionId)
@@ -147,12 +165,9 @@ export function initWs (app) {
         transfer(id, sftpId, sessionId)[func](...args)
       }
     })
-    // end
   })
 
-  // upgrade todo
-
-  // common functions
+  // 通用功能
   app.ws('/common/s', (ws, req) => {
     verifyWs(req)
     wsDec(ws)
@@ -160,6 +175,7 @@ export function initWs (app) {
       try {
         const msg = JSON.parse(message)
         const { action } = msg
+        // 处理不同的通用操作
         if (action === 'fetch') {
           fetch(ws, msg)
         } else if (action === 'sync') {
@@ -186,5 +202,4 @@ export function initWs (app) {
       }
     })
   })
-  // end
 }

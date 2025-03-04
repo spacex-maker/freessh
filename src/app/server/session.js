@@ -1,3 +1,8 @@
+/**
+ * 终端会话管理模块
+ * 用于创建和测试不同类型的终端连接
+ */
+
 import {
   terminalTelnet,
   testConnectionTelnet
@@ -28,8 +33,15 @@ import {
   testConnectionVnc
 } from './session-vnc.js'
 
+/**
+ * 创建终端实例
+ * @param {Object} initOptions 初始化选项
+ * @param {WebSocket} ws WebSocket实例
+ * @returns {Promise<Object>} 终端实例
+ */
 export const terminal = async function (initOptions, ws) {
   const type = initOptions.termType || initOptions.type
+  // 根据终端类型创建相应的实例
   if (type === 'telnet') {
     return terminalTelnet(initOptions, ws)
   } else if (type === 'rdp') {
@@ -46,11 +58,13 @@ export const terminal = async function (initOptions, ws) {
 }
 
 /**
- * test ssh connection
- * @param {object} options
+ * 测试终端连接
+ * @param {Object} initOptions 初始化选项
+ * @returns {Promise<boolean>} 测试结果
  */
 export const testConnection = (initOptions) => {
   const type = initOptions.termType || initOptions.type
+  // 根据终端类型测试相应的连接
   if (type === 'telnet') {
     return testConnectionTelnet(initOptions)
   } else if (type === 'rdp') {

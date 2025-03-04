@@ -1,6 +1,8 @@
 /**
- * terminal/sftp/serial class
+ * RDP（远程桌面协议）会话管理类
+ * 用于处理远程桌面连接
  */
+
 import _ from 'lodash'
 import log from '../common/log.js'
 import rdp from '@electerm/rdpjs'
@@ -9,7 +11,12 @@ import { isDev } from '../common/runtime-constants.js'
 import globalState from './global-state.js'
 
 class TerminalRdp extends TerminalBase {
+  /**
+   * 初始化RDP会话
+   * @returns {Promise<TerminalRdp>} RDP会话实例
+   */
   init = async () => {
+    // 在全局状态中注册终端
     globalState.setSession(this.initOptions.sessionId, {
       id: this.initOptions.sessionId,
       sftps: {},
@@ -20,6 +27,11 @@ class TerminalRdp extends TerminalBase {
     return Promise.resolve(this)
   }
 
+  /**
+   * 启动RDP连接
+   * @param {number} width 屏幕宽度
+   * @param {number} height 屏幕高度
+   */
   start = async (width, height) => {
     if (this.isRunning) {
       return
@@ -56,12 +68,20 @@ class TerminalRdp extends TerminalBase {
     this.height = height
   }
 
+  /**
+   * 调整窗口大小（RDP暂不支持）
+   */
   resize () {
-
+    // RDP暂不支持动态调整大小
   }
 
+  /**
+   * 处理连接错误
+   * @param {Error} err 错误对象
+   */
   onError = (err) => {
     if (err.message.includes('read ECONNRESET')) {
+      // 连接重置时尝试重新连接
       this.ws && this.start(
         this.width,
         this.height
@@ -71,6 +91,10 @@ class TerminalRdp extends TerminalBase {
     }
   }
 
+  /**
+   * 测试RDP连接
+   * @returns {Promise<boolean>} 测试结果
+   */
   test = async () => {
     return new Promise((resolve, reject) => {
       const {
@@ -90,6 +114,9 @@ class TerminalRdp extends TerminalBase {
     })
   }
 
+  /**
+   * 处理连接成功
+   */
   onConnect = () => {
     this.isRunning = false
     if (this.ws) {
@@ -112,16 +139,25 @@ class TerminalRdp extends TerminalBase {
     }
   }
 
+  /**
+   * 处理位图数据
+   * @param {Object} bitmap 位图数据
+   */
   onBitmap = (bitmap) => {
     this.ws && this.ws.send(JSON.stringify(
       bitmap
     ))
   }
 
-  // action: 'sendPointerEvent', params: x, y, button, isPressed
-  // action: 'sendWheelEvent', params: x, y, step, isNegative, isHorizontal
-  // action: 'sendKeyEventScancode', params: code, isPressed
-  // action: 'sendKeyEventUnicode', params: code, isPressed
+  /**
+   * 处理用户操作
+   * 支持的操作:
+   * - 'sendPointerEvent': 发送鼠标事件，参数: x, y, button, isPressed
+   * - 'sendWheelEvent': 发送滚轮事件，参数: x, y, step, isNegative, isHorizontal
+   * - 'sendKeyEventScancode': 发送键盘扫描码事件，参数: code, isPressed
+   * - 'sendKeyEventUnicode': 发送键盘Unicode事件，参数: code, isPressed
+   * @param {string} _data 操作数据
+   */
   onAction = (_data) => {
     if (!this.channel || this.isRunning) {
       return
@@ -149,6 +185,9 @@ class TerminalRdp extends TerminalBase {
     }
   }
 
+  /**
+   * 终止RDP会话
+   */
   kill = () => {
     log.debug('Closed rdp session ' + this.pid)
     if (this.ws) {
@@ -172,6 +211,12 @@ class TerminalRdp extends TerminalBase {
   }
 }
 
+/**
+ * 创建RDP终端实例
+ * @param {Object} initOptions 初始化选项
+ * @param {WebSocket} ws WebSocket实例
+ * @returns {Promise<TerminalRdp>} RDP终端实例
+ */
 export const terminalRdp = async function (initOptions, ws) {
   const term = new TerminalRdp(initOptions, ws)
   await term.init()
@@ -179,8 +224,9 @@ export const terminalRdp = async function (initOptions, ws) {
 }
 
 /**
- * test ssh connection
- * @param {object} options
+ * 测试RDP连接
+ * @param {Object} options 连接选项
+ * @returns {Promise<boolean>} 测试结果
  */
 export const testConnectionRdp = (options) => {
   return (new TerminalRdp(options, undefined, true))

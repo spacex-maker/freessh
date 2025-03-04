@@ -1,11 +1,17 @@
 /**
- * run cmd with terminal
+ * 终端API模块
+ * 提供终端相关的WebSocket接口
  */
 
 import { terminals } from './remote-common.js'
 import { terminal, testConnection } from './session.js'
 import log from '../common/log.js'
 
+/**
+ * 在终端中执行命令
+ * @param {WebSocket} ws WebSocket实例
+ * @param {Object} msg 消息对象
+ */
 export async function runCmd (ws, msg) {
   const { id, pid, sessionId, cmd } = msg
   const term = terminals(pid, sessionId)
@@ -19,6 +25,11 @@ export async function runCmd (ws, msg) {
   })
 }
 
+/**
+ * 调整终端大小
+ * @param {WebSocket} ws WebSocket实例
+ * @param {Object} msg 消息对象
+ */
 export function resize (ws, msg) {
   const { id, pid, sessionId, cols, rows } = msg
   const term = terminals(pid, sessionId)
@@ -31,6 +42,11 @@ export function resize (ws, msg) {
   })
 }
 
+/**
+ * 切换终端日志记录
+ * @param {WebSocket} ws WebSocket实例
+ * @param {Object} msg 消息对象
+ */
 export function toggleTerminalLog (ws, msg) {
   const { id, pid, sessionId } = msg
   const term = terminals(pid, sessionId)
@@ -43,6 +59,11 @@ export function toggleTerminalLog (ws, msg) {
   })
 }
 
+/**
+ * 切换终端日志时间戳
+ * @param {WebSocket} ws WebSocket实例
+ * @param {Object} msg 消息对象
+ */
 export function toggleTerminalLogTimestamp (ws, msg) {
   const { id, pid, sessionId } = msg
   const term = terminals(pid, sessionId)
@@ -55,6 +76,11 @@ export function toggleTerminalLogTimestamp (ws, msg) {
   })
 }
 
+/**
+ * 创建新终端
+ * @param {WebSocket} ws WebSocket实例
+ * @param {Object} msg 消息对象
+ */
 export function createTerm (ws, msg) {
   const { id, body } = msg
   terminal(body, ws)
@@ -76,6 +102,11 @@ export function createTerm (ws, msg) {
     })
 }
 
+/**
+ * 测试终端连接
+ * @param {WebSocket} ws WebSocket实例
+ * @param {Object} msg 消息对象
+ */
 export function testTerm (ws, msg) {
   const { id, body } = msg
   testConnection(body)
@@ -89,8 +120,8 @@ export function testTerm (ws, msg) {
         ws.s({
           id,
           error: {
-            message: 'test failed',
-            stack: 'test failed'
+            message: '测试失败',
+            stack: '测试失败'
           }
         })
       }

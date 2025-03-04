@@ -1,9 +1,15 @@
-// used code from https://github.com/Eugeny/tabby/blob/master/tabby-telnet/src/session.ts and from https://github.com/mkozjak/node-telnet-client
+/**
+ * Telnet协议实现
+ * 代码来源：
+ * - https://github.com/Eugeny/tabby/blob/master/tabby-telnet/src/session.ts
+ * - https://github.com/mkozjak/node-telnet-client
+ */
 
 import { EventEmitter } from 'events'
 import { Socket } from 'net'
 import { Duplex } from 'stream'
 
+// Telnet命令常量
 const TelnetCommands = {
   SUBOPTION_END: 240,
   GA: 249,
@@ -15,6 +21,7 @@ const TelnetCommands = {
   IAC: 255
 }
 
+// Telnet选项常量
 const TelnetOptions = {
   ECHO: 1,
   SUPPRESS_GO_AHEAD: 3,
@@ -27,6 +34,10 @@ const TelnetOptions = {
   NEW_ENVIRON: 39
 }
 
+/**
+ * 自定义双工流类
+ * 用于包装Socket连接
+ */
 class Stream extends Duplex {
   constructor (socket, options) {
     super(options)
@@ -36,7 +47,7 @@ class Stream extends Duplex {
 
   _write (data, encoding, callback) {
     if (!this.socket.writable && callback) {
-      callback(new Error('socket not writable'))
+      callback(new Error('socket不可写'))
       return
     }
     this.socket.write(data, encoding, callback)
@@ -45,7 +56,14 @@ class Stream extends Duplex {
   _read () {}
 }
 
+/**
+ * Telnet客户端类
+ */
 export class Telnet extends EventEmitter {
+  /**
+   * 构造函数
+   * @param {Object} options 配置选项
+   */
   constructor (options = {}) {
     super()
     this.options = {
@@ -72,6 +90,11 @@ export class Telnet extends EventEmitter {
     this.passwordAttempted = false
   }
 
+  /**
+   * 建立Telnet连接
+   * @param {Object} options 连接选项
+   * @returns {Promise} 连接结果
+   */
   connect (options = {}) {
     return new Promise((resolve, reject) => {
       Object.assign(this.options, options)
@@ -94,7 +117,7 @@ export class Telnet extends EventEmitter {
 
       this.socket.on('timeout', () => {
         this.emit('timeout')
-        reject(new Error('Connection timeout'))
+        reject(new Error('连接超时'))
       })
 
       this.socket.on('error', (error) => {
@@ -135,6 +158,10 @@ export class Telnet extends EventEmitter {
     })
   }
 
+  /**
+   * 处理登录流程
+   * @param {Buffer} data 接收到的数据
+   */
   handleLoginSequence (data) {
     if (this.authenticated) {
       this.emit('data', data)
@@ -144,14 +171,14 @@ export class Telnet extends EventEmitter {
     const str = data.toString()
     this.dataBuffer += str
 
-    // Check for failed login
+    // 检查登录失败
     if (this.options.failedLoginMatch.test(this.dataBuffer)) {
       this.emit('failedlogin')
       this.dataBuffer = ''
       return
     }
 
-    // Check for login prompt
+    // 检查登录提示
     if (!this.loginAttempted &&
         this.options.username &&
         this.options.loginPrompt.test(this.dataBuffer)) {
@@ -163,7 +190,7 @@ export class Telnet extends EventEmitter {
       return
     }
 
-    // Check for password prompt
+    // 检查密码提示
     if (!this.passwordAttempted &&
         this.options.password &&
         this.options.passwordPrompt.test(this.dataBuffer)) {
@@ -175,18 +202,23 @@ export class Telnet extends EventEmitter {
       return
     }
 
-    // If both login and password were attempted, consider it authenticated
+    // 如果已尝试登录和密码，则认为已认证
     if (this.loginAttempted && this.passwordAttempted) {
       this.authenticated = true
       this.emit('data', data)
     }
 
-    // Keep only last chunk in buffer for prompt detection
+    // 保持缓冲区最后1024字节用于提示检测
     if (this.dataBuffer.length > 1024) {
       this.dataBuffer = this.dataBuffer.slice(-1024)
     }
   }
 
+  /**
+   * 处理Telnet数据
+   * @param {Buffer} data 原始数据
+   * @returns {Buffer} 处理后的数据
+   */
   processData (data) {
     if (!this.telnetProtocol && data[0] === TelnetCommands.IAC) {
       this.telnetProtocol = true
@@ -203,6 +235,11 @@ export class Telnet extends EventEmitter {
     return null
   }
 
+  /**
+   * 处理Telnet协议命令
+   * @param {Buffer} data 原始数据
+   * @returns {Buffer} 处理后的数据
+   */
   processTelnetProtocol (data) {
     let position = 0
     let resultBuffer = Buffer.alloc(0)
@@ -262,6 +299,11 @@ export class Telnet extends EventEmitter {
     return resultBuffer
   }
 
+  /**
+   * 处理Telnet命令
+   * @param {number} command 命令
+   * @param {number} option 选项
+   */
   handleTelnetCommand (command, option) {
     switch (command) {
       case TelnetCommands.WILL:
@@ -285,11 +327,15 @@ export class Telnet extends EventEmitter {
 
       case TelnetCommands.WONT:
       case TelnetCommands.DONT:
-        // Do nothing
+        // 不做任何处理
         break
     }
   }
 
+  /**
+   * 处理Telnet子选项
+   * @param {Buffer} data 子选项数据
+   */
   handleSuboption (data) {
     const option = data[0]
     if (option === TelnetOptions.TERMINAL_TYPE) {
@@ -300,10 +346,20 @@ export class Telnet extends EventEmitter {
     }
   }
 
+  /**
+   * 发送Telnet命令
+   * @param {number} command 命令
+   * @param {number} option 选项
+   */
   emitTelnet (command, option) {
     this.socket.write(Buffer.from([TelnetCommands.IAC, command, option]))
   }
 
+  /**
+   * 发送Telnet子选项
+   * @param {number} option 选项
+   * @param {Buffer} value 值
+   */
   emitTelnetSuboption (option, value) {
     this.socket.write(Buffer.from([
       TelnetCommands.IAC,
@@ -315,6 +371,9 @@ export class Telnet extends EventEmitter {
     ]))
   }
 
+  /**
+   * 发送窗口大小
+   */
   sendWindowSize () {
     const { terminalWidth, terminalHeight } = this.options
     this.emitTelnetSuboption(TelnetOptions.NEGO_WINDOW_SIZE, Buffer.from([
@@ -323,16 +382,27 @@ export class Telnet extends EventEmitter {
     ]))
   }
 
+  /**
+   * 创建Shell流
+   * @param {Object} options 流选项
+   * @returns {Stream} Shell流
+   */
   shell (options = {}) {
     return new Stream(this.socket, options)
   }
 
+  /**
+   * 结束连接
+   */
   end () {
     if (this.socket) {
       this.socket.end()
     }
   }
 
+  /**
+   * 销毁连接
+   */
   destroy () {
     if (this.socket) {
       this.socket.destroy()

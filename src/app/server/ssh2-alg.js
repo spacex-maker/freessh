@@ -1,18 +1,21 @@
 /**
- * all supported ssh2 algorithms config
+ * SSH2支持的所有算法配置
+ * 包括密钥交换、加密、主机密钥、HMAC和压缩算法
  */
 
 import nodeCrypto from 'crypto'
 import browserDH from 'diffie-hellman/browser.js'
 
+// 为Node.js的crypto模块添加浏览器兼容的Diffie-Hellman功能
 nodeCrypto.createDiffieHellmanGroup = browserDH.createDiffieHellmanGroup
 nodeCrypto.createDiffieHellman = browserDH.createDiffieHellman
 nodeCrypto.ddd = 1
 
 export default {
+  // 密钥交换算法
   kex: [
-    'curve25519-sha256', // (node v13.9.0 or newer)
-    'curve25519-sha256@libssh.org', // (node v13.9.0 or newer)
+    'curve25519-sha256', // (需要Node.js v13.9.0或更新版本)
+    'curve25519-sha256@libssh.org', // (需要Node.js v13.9.0或更新版本)
     'diffie-hellman-group14-sha256',
     'diffie-hellman-group15-sha512',
     'diffie-hellman-group16-sha512',
@@ -26,6 +29,8 @@ export default {
     'diffie-hellman-group-exchange-sha1',
     'diffie-hellman-group1-sha1'
   ],
+
+  // 加密算法（已注释）
   // cipher: [
   //   'chacha20-poly1305@openssh.com',
   //   'aes128-ctr',
@@ -48,6 +53,8 @@ export default {
   //   // 'cast128-cbc',
   //   // 'arcfour'
   // ],
+
+  // 服务器主机密钥算法（已注释）
   // serverHostKey: [
   //   'ssh-rsa',
   //   'ssh-ed25519',
@@ -58,6 +65,8 @@ export default {
   //   'ecdsa-sha2-nistp521',
   //   'ssh-dss'
   // ],
+
+  // HMAC（消息认证码）算法
   hmac: [
     'hmac-sha2-256',
     'hmac-sha2-512',
@@ -72,6 +81,8 @@ export default {
     'hmac-sha2-512-etm@openssh.com',
     'hmac-sha1-etm@openssh.com'
   ],
+
+  // 压缩算法
   compress: [
     'zlib@openssh.com',
     'zlib',

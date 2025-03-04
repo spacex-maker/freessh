@@ -1,6 +1,8 @@
 /**
- * terminal/sftp/serial class
+ * VNC（虚拟网络计算）终端会话管理类
+ * 用于处理VNC远程桌面连接
  */
+
 import _ from 'lodash'
 import log from '../common/log.js'
 import { TerminalBase } from './session-base.js'
@@ -10,6 +12,11 @@ import uid from '../common/uid.js'
 import { terminalSsh } from './session-ssh.js'
 import globalState from './global-state.js'
 
+/**
+ * 获取可用端口
+ * @param {number} fromPort 起始端口号
+ * @returns {Promise<number>} 可用端口号
+ */
 function getPort (fromPort = 120023) {
   return new Promise((resolve, reject) => {
     require('find-free-port')(fromPort, '127.0.0.1', function (err, freePort) {
@@ -23,7 +30,12 @@ function getPort (fromPort = 120023) {
 }
 
 class TerminalVnc extends TerminalBase {
+  /**
+   * 初始化VNC会话
+   * @returns {Promise<TerminalVnc>} VNC会话实例
+   */
   init = async () => {
+    // 在全局状态中注册终端
     globalState.setSession(this.initOptions.sessionId, {
       id: this.initOptions.sessionId,
       sftps: {},
@@ -34,6 +46,11 @@ class TerminalVnc extends TerminalBase {
     return Promise.resolve(this)
   }
 
+  /**
+   * 启动VNC连接
+   * @param {number} width 屏幕宽度
+   * @param {number} height 屏幕高度
+   */
   start = async (width, height) => {
     if (this.isRunning) {
       return
@@ -47,6 +64,7 @@ class TerminalVnc extends TerminalBase {
       host,
       port
     } = this.initOptions
+    // 建立连接
     const info = await this.hop()
     const target = net.createConnection({
       port,
@@ -64,6 +82,10 @@ class TerminalVnc extends TerminalBase {
     this.height = height
   }
 
+  /**
+   * 处理SSH跳板机连接
+   * @returns {Promise<Object>} 代理配置信息
+   */
   hop = async () => {
     const {
       host,
@@ -72,6 +94,7 @@ class TerminalVnc extends TerminalBase {
       readyTimeout,
       connectionHoppings
     } = this.initOptions
+    // 如果没有跳板机配置，直接返回代理配置
     if (!connectionHoppings || !connectionHoppings.length) {
       return proxy
         ? await proxySock({
@@ -82,6 +105,7 @@ class TerminalVnc extends TerminalBase {
         })
         : undefined
     }
+    // 处理跳板机连接
     const hop = connectionHoppings.pop()
     const fp = await getPort(12023)
     const initOpts = {
@@ -117,10 +141,18 @@ class TerminalVnc extends TerminalBase {
     })
   }
 
+  /**
+   * 处理WebSocket消息
+   * @param {string|Buffer} msg 消息数据
+   */
   onMsg = (msg) => {
     this.channel.write(msg)
   }
 
+  /**
+   * 处理VNC数据
+   * @param {Buffer} data VNC数据
+   */
   onData = (data) => {
     try {
       this.ws?.send(data)
@@ -129,15 +161,26 @@ class TerminalVnc extends TerminalBase {
     }
   }
 
+  /**
+   * 调整窗口大小（VNC暂不支持）
+   */
   resize () {
-
+    // VNC暂不支持动态调整大小
   }
 
+  /**
+   * 处理连接错误
+   * @param {Error} err 错误对象
+   */
   onError = (err) => {
     log.error('vnc error', err)
     this.kill()
   }
 
+  /**
+   * 测试VNC连接
+   * @returns {Promise<boolean>} 测试结果
+   */
   test = async () => {
     return new Promise((resolve, reject) => {
       const {
@@ -158,6 +201,9 @@ class TerminalVnc extends TerminalBase {
     })
   }
 
+  /**
+   * 终止VNC会话
+   */
   kill = () => {
     log.debug('Closed vnc session ' + this.pid)
     if (this.ws) {
@@ -185,6 +231,12 @@ class TerminalVnc extends TerminalBase {
   }
 }
 
+/**
+ * 创建VNC终端实例
+ * @param {Object} initOptions 初始化选项
+ * @param {WebSocket} ws WebSocket实例
+ * @returns {Promise<TerminalVnc>} VNC终端实例
+ */
 export const terminalVnc = async function (initOptions, ws) {
   const term = new TerminalVnc(initOptions, ws)
   await term.init()
@@ -192,8 +244,9 @@ export const terminalVnc = async function (initOptions, ws) {
 }
 
 /**
- * test ssh connection
- * @param {object} options
+ * 测试VNC连接
+ * @param {Object} options 连接选项
+ * @returns {Promise<boolean>} 测试结果
  */
 export const testConnectionVnc = (options) => {
   const inst = new TerminalVnc(options, undefined, true)
